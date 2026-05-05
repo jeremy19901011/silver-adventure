@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>暗影纪元 · 2D MMORPG</title>
+    <style>
+        :root {
+            --bg: #0d1117;
+            --panel: #161b22;
+            --border: #30363d;
+            --gold: #d2991d;
+            --green: #3fb950;
+            --red: #f85149;
+            --blue: #58a6ff;
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #000;
+            font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #app {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* ===== 左侧画布 ===== */
+        #game-area {
+            flex: 1;
+            position: relative;
+            min-width: 0;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        #chat-overlay {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            pointer-events: none;
+            z-index: 10;
+        }
+        #chat-messages {
+            max-height: 140px;
+            overflow-y: auto;
+            font-size: 12px;
+            color: #fff;
+            text-shadow: 0 0 4px #000;
+            margin-bottom: 4px;
+            pointer-events: none;
+        }
+        #chat-messages div {
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin: 1px 0;
+            word-break: break-all;
+        }
+        #chat-messages .system {
+            color: #ffd700;
+            font-style: italic;
+        }
+        #chat-messages .player {
+            color: #a0ffa0;
+        }
+        #chat-input-row {
+            display: flex;
+            gap: 6px;
+            pointer-events: all;
+        }
+        #chatInput {
+            flex: 1;
+            padding: 8px 12px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.75);
+            color: #fff;
+            font-size: 13px;
+            outline: none;
+        }
+        #chatInput:focus {
+            border-color: var(--gold);
+        }
+        #sendChatBtn {
+            padding: 8px 16px;
+            border-radius: 20px;
+            border: none;
+            background: var(--gold);
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        /* ===== 右侧面板 ===== */
+        #panel {
+            width: 340px;
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            font-size: 13px;
+            color: #c9d1d9;
+        }
+        #panel::-webkit-scrollbar {
+            width: 4px;
+        }
+        #panel::-webkit-scrollbar-thumb {
+            background: #484f58;
+            border-radius: 2px;
+        }
+        .panel-section {
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        .panel-section h3 {
+            font-size: 14px;
+            color: var(--gold);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            font-size: 12px;
+        }
+        .stat-item {
+            background: #21262d;
+            padding: 6px 10px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .stat-val {
+            color: var(--green);
+            font-weight: bold;
+        }
+        .hp-bar-outer {
+            background: #21262d;
+            border-radius: 8px;
+            height: 16px;
+            margin: 4px 0;
+            overflow: hidden;
+        }
+        .hp-bar-inner {
+            height: 100%;
+            background: linear-gradient(90deg, #f85149, #ff6b6b);
+            transition: width 0.4s;
+            border-radius: 8px;
+        }
+        .xp-bar-inner {
+            background: linear-gradient(90deg, #58a6ff, #79c0ff);
+        }
+        .btn {
+            padding: 7px 14px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: #21262d;
+            color: #c9d1d9;
+            cursor: pointer;
+            font-size: 12px;
+            font-family: inherit;
+            transition: 0.15s;
+            white-space: nowrap;
+        }
+        .btn:hover {
+            background: #30363d;
+            border-color: #8b949e;
+        }
+        .btn.gold {
+            background: #d2991d;
+            border-color: #d2991d;
+            color: #000;
+            font-weight: bold;
+        }
+        .btn.red {
+            background: #da3633;
+            border-color: #f85149;
+        }
+        .btn.sm {
+            padding: 4px 10px;
+            font-size: 11px;
+        }
+        .btn-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin: 6px 0;
+        }
+        input,
+        select {
+            background: #0d1117;
+            border: 1px solid var(--border);
+            color: #c9d1d9;
+            padding: 7px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-family: inherit;
+            width: 100%;
+            outline: none;
+        }
+        input:focus {
+            border-color: var(--blue);
+        }
+        hr {
+            border: none;
+            border-top: 1px solid var(--border);
+            margin: 8px 0;
+        }
+        .item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 3px 0;
+        }
+        .gm-badge {
+            background: #6e40c9;
+            color: #fff;
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-left: 6px;
+        }
+        #onlineList {
+            font-size: 11px;
+            color: #8b949e;
+            max-height: 80px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app">
+        <!-- 游戏画布区 -->
+        <div id="game-area">
+            <canvas id="gameCanvas"></canvas>
+            <div id="chat-overlay">
+                <div id="chat-messages"></div>
+                <div id="chat-input-row">
+                    <input id="chatInput" placeholder="按Enter发送聊天..." maxlength="120">
+                    <button id="sendChatBtn">发送</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧面板 -->
+        <div id="panel">
+            <!-- 登录 -->
+            <div id="login-section" class="panel-section">
+                <h3>🌙 暗影纪元</h3>
+                <input id="loginUser" placeholder="用户名">
+                <input id="loginPass" type="password" placeholder="密码">
+                <div class="btn-row" style="margin-top:8px;">
+                    <button class="btn gold" id="btnLogin">🔑 登录</button>
+                    <button class="btn" id="btnRegister">✨ 注册</button>
+                </div>
+                <p style="font-size:10px;color:#8b949e;margin-top:6px;">新用户自动创建角色</p>
+            </div>
+
+            <!-- 游戏面板(登录后显示) -->
+            <div id="game-section" style="display:none;">
+                <!-- 角色状态 -->
+                <div class="panel-section">
+                    <h3>👤 <span id="charName">--</span> <span id="charLevel" style="color:#58a6ff;">Lv.1</span></h3>
+                    <div>❤️ HP</div>
+                    <div class="hp-bar-outer"><div class="hp-bar-inner" id="hpBar" style="width:100%;"></div></div>
+                    <div style="font-size:11px;"><span id="charHp">100</span>/<span id="charMaxHp">100</span></div>
+                    <div style="margin-top:4px;">⭐ EXP</div>
+                    <div class="hp-bar-outer"><div class="hp-bar-inner xp-bar-inner" id="xpBar" style="width:0%;"></div></div>
+                    <div class="stat-grid" style="margin-top:6px;">
+                        <div class="stat-item">💰金币 <span class="stat-val" id="charGold">200</span></div>
+                        <div class="stat-item">⚔️攻击 <span class="stat-val" style="color:#f85149;" id="charAtk">8</span></div>
+                        <div class="stat-item">🛡️防御 <span class="stat-val" style="color:#58a6ff;" id="charDef">3</span></div>
+                        <div class="stat-item">🕐泡点 <span class="stat-val" style="color:#d2991d;" id="charOnline">0分</span></div>
+                    </div>
+                    <p style="font-size:10px;color:#8b949e;margin-top:4px;">📍 <span id="charMap">静谧森林</span> | 装备: <span id="charEquip">无</span></p>
+                </div>
+
+                <!-- 功能标签 -->
+                <div class="panel-section">
+                    <div class="btn-row">
+                        <button class="btn" onclick="switchTab('backpack')">🎒背包</button>
+                        <button class="btn" onclick="switchTab('forge')">⚒️锻造</button>
+                        <button class="btn" onclick="switchTab('quest')">📜任务</button>
+                        <button class="btn" onclick="switchTab('map')">🗺️地图</button>
+                        <button class="btn" onclick="switchTab('gm')">🛡️GM</button>
+                        <button class="btn red sm" onclick="doLogout()">🚪登出</button>
+                    </div>
+                </div>
+
+                <!-- 动态内容区 -->
+                <div id="tabContent" class="panel-section"></div>
+
+                <!-- 在线玩家 -->
+                <div class="panel-section">
+                    <h3>🟢 在线玩家</h3>
+                    <div id="onlineList">加载中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 数据库 ====================
+        const DB_KEY = 'mmo2d_full_v2';
+        let DB = JSON.parse(localStorage.getItem(DB_KEY)) || { users: {}, chatLog: [], onlinePlayers: {} };
+
+        function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
+
+        // ==================== 物品库 ====================
+        const ITEMS = {
+            healthPotion: { name: '生命药剂', type: 'consumable', heal: 50, price: 60, emoji: '❤️', desc: '恢复50HP' },
+            manaPotion: { name: '法力药剂', type: 'consumable', healMp: 40, price: 50, emoji: '💧', desc: '恢复40MP' },
+            ironOre: { name: '铁矿石', type: 'material', price: 25, emoji: '🪨', desc: '基础锻造材料' },
+            steelBar: { name: '钢材', type: 'material', price: 90, emoji: '⚙️', desc: '精炼金属' },
+            magicDust: { name: '魔法粉尘', type: 'material', price: 120, emoji: '✨', desc: '附魔材料' },
+            woodenSword: { name: '木剑', type: 'weapon', atk: 5, price: 120, emoji: '🗡️', desc: '新手武器' },
+            ironSword: { name: '铁剑', type: 'weapon', atk: 14, price: 400, emoji: '⚔️', desc: '锋利铁剑' },
+            flameBlade: { name: '烈焰之刃', type: 'weapon', atk: 28, price: 1000, emoji: '🔥', desc: '燃烧的剑' },
+            clothArmor: { name: '布甲', type: 'armor', def: 5, price: 100, emoji: '👘', desc: '轻便防具' },
+            plateArmor: { name: '板甲', type: 'armor', def: 16, price: 550, emoji: '🛡️', desc: '重型铠甲' },
+        };
+
+        const RECIPES = {
+            steelBar: { requires: { ironOre: 3 }, output: 'steelBar', amount: 1 },
+            ironSword: { requires: { steelBar: 2, magicDust: 1 }, output: 'ironSword', amount: 1 },
+            flameBlade: { requires: { ironSword: 1, magicDust: 5, steelBar: 2 }, output: 'flameBlade', amount: 1 },
+            plateArmor: { requires: { steelBar: 4, magicDust: 2 }, output: 'plateArmor', amount: 1 },
+        };
+
+        const MAPS = {
+            forest: { name: '静谧森林', color: '#2d5a27', level: 1 },
+            cave: { name: '荒芜矿洞', color: '#3a3a3a', level: 5 },
+            volcano: { name: '龙息火山', color: '#5a1a1a', level: 10 },
+            castle: { name: '暗影城堡', color: '#1a1a3a', level: 15 },
+        };
+
+        // ==================== 游戏状态 ====================
+        let player = null;
+        let keys = {};
+        let enemies = [];
+        let resources = [];
+        let battleTarget = null;
+        let battleTimer = 0;
+        let onlineTimer = 0;
+        let otherPlayers = {}; // 本地模拟其他玩家
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let cw, ch;
+
+        function resizeCanvas() {
+            const area = document.getElementById('game-area');
+            cw = canvas.width = area.clientWidth;
+            ch = canvas.height = area.clientHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', () => { resizeCanvas();
+            renderWorld(); });
+
+        // ==================== 输入处理 ====================
+        window.addEventListener('keydown', e => { keys[e.key] = true; if (e.key === 'Enter' && document.activeElement ===
+                document.getElementById('chatInput')) sendChat(); });
+        window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+        canvas.addEventListener('click', e => {
+            if (!player) return;
+            const rect = canvas.getBoundingClientRect();
+            const mx = (e.clientX - rect.left) * (cw / rect.width);
+            const my = (e.clientY - rect.top) * (ch / rect.height);
+
+            // 点击敌人
+            for (let en of enemies) {
+                if (Math.hypot(mx - en.x, my - en.y) < 35 && en.hp > 0) {
+                    battleTarget = en;
+                    battleTimer = 0;
+                    return;
+                }
+            }
+            // 点击资源
+            for (let res of resources) {
+                if (Math.hypot(mx - res.x, my - res.y) < 30) {
+                    collectResource(res);
+                    return;
+                }
+            }
+            // 点击其他玩家(如果很近)
+            for (let [id, op] of Object.entries(otherPlayers)) {
+                if (Math.hypot(mx - op.x, my - op.y) < 30) {
+                    addChatMsg('system', `你对 ${op.name} 发起了切磋请求`);
+                    break;
+                }
+            }
+        });
+
+        // ==================== 世界生成 ====================
+        function spawnWorld() {
+            const map = MAPS[player.currentMap] || MAPS['forest'];
+            enemies = [];
+            resources = [];
+            const count = 6 + Math.floor(Math.random() * 4);
+            for (let i = 0; i < count; i++) {
+                const ex = 60 + Math.random() * (cw - 120);
+                const ey = 60 + Math.random() * (ch - 200);
+                const templates = [
+                    { name: '森林狼', emoji: '🐺', hp: 30, maxHp: 30, atk: 5, exp: 18, gold: 25 },
+                    { name: '树精', emoji: '🌳', hp: 55, maxHp: 55, atk: 7, exp: 28, gold: 40 },
+                    { name: '矿石巨人', emoji: '🗿', hp: 70, maxHp: 70, atk: 10, exp: 35, gold: 55 },
+                    { name: '蝙蝠', emoji: '🦇', hp: 25, maxHp: 25, atk: 4, exp: 12, gold: 18 },
+                    { name: '火焰蜥蜴', emoji: '🦎', hp: 95, maxHp: 95, atk: 15, exp: 60, gold: 80 },
+                    { name: '暗影骑士', emoji: '👻', hp: 150, maxHp: 150, atk: 22, exp: 110, gold: 150 },
+                ];
+                const t = templates[Math.floor(Math.random() * templates.length)];
+                enemies.push({ ...t, x: ex, y: ey });
+            }
+            // 资源
+            const resTemplates = [
+                { name: '铁矿石', itemId: 'ironOre', emoji: '🪨' },
+                { name: '魔法粉尘', itemId: 'magicDust', emoji: '✨' },
+            ];
+            for (let i = 0; i < 4; i++) {
+                const rt = resTemplates[Math.floor(Math.random() * resTemplates.length)];
+                resources.push({ ...rt, x: 60 + Math.random() * (cw - 120), y: 60 + Math.random() * (ch - 200) });
+            }
+            // 模拟其他玩家
+            otherPlayers = {};
+            if (DB.onlinePlayers) {
+                const names = Object.keys(DB.onlinePlayers).filter(n => n !== player.name);
+                for (let i = 0; i < Math.min(names.length, 5); i++) {
+                    const nm = names[i];
+                    otherPlayers[nm] = {
+                        name: nm,
+                        x: 100 + Math.random() * (cw - 200),
+                        y: 100 + Math.random() * (ch - 300),
+                        level: DB.users[nm]?.level || 1,
+                    };
+                }
+            }
+        }
+
+        function collectResource(res) {
+            if (!player) return;
+            const dist = Math.hypot(player.x - res.x, player.y - res.y);
+            if (dist > 55) return;
+            player.inventory[res.itemId] = (player.inventory[res.itemId] || 0) + 1;
+            resources = resources.filter(r => r !== res);
+            player.quests.forEach(q => { if (q.desc.includes(res.name)) q.progress++; });
+            addChatMsg('system', `你采集了 ${res.name}！`);
+            savePlayer();
+            updateUI();
+        }
+
+        // ==================== 游戏循环 ====================
+        function gameLoop() {
+            if (!player) { requestAnimationFrame(gameLoop); return; }
+            const speed = 3.5;
+            let dx = 0,
+                dy = 0;
+            if (keys['ArrowUp'] || keys['w'] || keys['W']) dy = -speed;
+            if (keys['ArrowDown'] || keys['s'] || keys['S']) dy = speed;
+            if (keys['ArrowLeft'] || keys['a'] || keys['A']) dx = -speed;
+            if (keys['ArrowRight'] || keys['d'] || keys['D']) dx = speed;
+            if (dx && dy) { dx *= 0.707;
+                dy *= 0.707; }
+            player.x = Math.max(18, Math.min(cw - 18, player.x + dx));
+            player.y = Math.max(18, Math.min(ch - 60, player.y + dy));
+
+            // 泡点计时
+            onlineTimer++;
+            if (onlineTimer >= 3600) { // 每60秒(60fps*60)
+                onlineTimer = 0;
+                player.onlineMinutes = (player.onlineMinutes || 0) + 1;
+                player.exp += player.level * 2;
+                addChatMsg('system', `⏰ 泡点奖励: +${player.level*2} 经验 (在线${player.onlineMinutes}分钟)`);
+                checkLevelUp();
+            }
+
+            // 战斗
+            if (battleTarget && battleTarget.hp > 0) {
+                const dist = Math.hypot(player.x - battleTarget.x, player.y - battleTarget.y);
+                if (dist < 70) {
+                    if (battleTimer <= 0) {
+                        const dmg = Math.max(2, player.atk - 3 + Math.floor(Math.random() * 8));
+                        battleTarget.hp -= dmg;
+                        battleTimer = 18;
+                        if (battleTarget.hp <= 0) {
+                            player.gold += battleTarget.gold;
+                            player.exp += battleTarget.exp;
+                            player.quests.forEach(q => { if (q.desc.includes(battleTarget.name)) q.progress++; });
+                            addChatMsg('system',
+                                `⚔️ 击败 ${battleTarget.name}! +${battleTarget.gold}💰 +${battleTarget.exp}EXP`);
+                            enemies = enemies.filter(e => e !== battleTarget);
+                            battleTarget = null;
+                            checkLevelUp();
+                            if (enemies.length < 3) spawnWorld();
+                        }
+                    }
+                } else { battleTarget = null; }
+            }
+            if (battleTimer > 0) battleTimer--;
+            // 敌人反击
+            if (battleTarget && battleTarget.hp > 0 && battleTimer === 9) {
+                const edmg = Math.max(1, battleTarget.atk - player.def);
+                player.hp -= edmg;
+                if (player.hp <= 0) {
+                    player.hp = player.maxHp;
+                    battleTarget = null;
+                    addChatMsg('system', '💀 你被击败了，已复活。');
+                }
+                savePlayer();
+                updateUI();
+            }
+
+            renderWorld();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function checkLevelUp() {
+            if (player.exp >= player.expToNext) {
+                player.exp -= player.expToNext;
+                player.level++;
+                player.expToNext = Math.floor(player.expToNext * 1.6);
+                player.maxHp += 25;
+                player.hp = player.maxHp;
+                player.atk += 4;
+                player.def += 2;
+                addChatMsg('system', `🎉 升级! 你现在是 Lv.${player.level} 了!`);
+            }
+            savePlayer();
+            updateUI();
+        }
+
+        // ==================== 渲染 ====================
+        function renderWorld() {
+            const map = MAPS[player.currentMap] || MAPS['forest'];
+            ctx.fillStyle = map.color;
+            ctx.fillRect(0, 0, cw, ch);
+
+            // 网格
+            ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+            ctx.lineWidth = 0.5;
+            for (let g = 0; g < cw; g += 50) { ctx.beginPath();
+                ctx.moveTo(g, 0);
+                ctx.lineTo(g, ch);
+                ctx.stroke(); }
+            for (let g = 0; g < ch; g += 50) { ctx.beginPath();
+                ctx.moveTo(0, g);
+                ctx.lineTo(cw, g);
+                ctx.stroke(); }
+
+            // 地图标签
+            ctx.font = 'bold 16px "Microsoft YaHei"';
+            ctx.fillStyle = 'rgba(255,255,255,0.15)';
+            ctx.fillText(map.name, cw / 2 - 60, 50);
+
+            // 资源
+            resources.forEach(r => {
+                ctx.font = '30px serif';
+                ctx.fillText(r.emoji, r.x - 15, r.y + 10);
+                ctx.font = 'bold 10px "Microsoft YaHei"';
+                ctx.fillStyle = '#fff';
+                ctx.fillText(r.name, r.x - 20, r.y - 14);
+            });
+
+            // 敌人
+            enemies.forEach(e => {
+                ctx.font = '34px serif';
+                ctx.fillText(e.emoji, e.x - 17, e.y + 12);
+                // 血条
+                const bw = 44;
+                ctx.fillStyle = '#333';
+                ctx.fillRect(e.x - bw / 2, e.y - 26, bw, 7);
+                const hr = Math.max(0, e.hp / e.maxHp);
+                ctx.fillStyle = hr > 0.5 ? '#4f4' : '#f44';
+                ctx.fillRect(e.x - bw / 2, e.y - 26, bw * hr, 7);
+                ctx.font = '10px "Microsoft YaHei"';
+                ctx.fillStyle = '#fff';
+                ctx.fillText(`${e.name} Lv${e.atk}`, e.x - 22, e.y - 30);
+            });
+
+            // 其他玩家
+            for (let [id, op] of Object.entries(otherPlayers)) {
+                ctx.font = '30px serif';
+                ctx.fillText('🧝', op.x - 15, op.y + 10);
+                ctx.font = 'bold 10px "Microsoft YaHei"';
+                ctx.fillStyle = '#58a6ff';
+                ctx.fillText(`${op.name} Lv${op.level}`, op.x - 20, op.y - 18);
+            }
+
+            // 玩家
+            ctx.font = '38px serif';
+            ctx.fillText('🧙', player.x - 19, player.y + 14);
+            ctx.strokeStyle = '#ffd700';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, 22, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.font = 'bold 11px "Microsoft YaHei"';
+            ctx.fillStyle = '#ffd700';
+            ctx.fillText(player.name, player.x - 22, player.y - 28);
+
+            // 战斗连线
+            if (battleTarget && battleTarget.hp > 0) {
+                ctx.strokeStyle = 'rgba(255,80,80,0.5)';
+                ctx.setLineDash([6, 4]);
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(player.x, player.y);
+                ctx.lineTo(battleTarget.x, battleTarget.y);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+        }
+
+        // ==================== 聊天 ====================
+        function addChatMsg(type, text, speaker) {
+            DB.chatLog.push({ type, text, speaker, time: Date.now() });
+            if (DB.chatLog.length > 100) DB.chatLog.shift();
+            saveDB();
+            renderChat();
+        }
+
+        function renderChat() {
+            const container = document.getElementById('chat-messages');
+            const recent = DB.chatLog.slice(-20);
+            container.innerHTML = recent.map(m => {
+                const cls = m.type === 'system' ? 'system' : 'player';
+                const prefix = m.type === 'system' ? '📢' : `<b>${m.speaker}:</b>`;
+                return `<div class="${cls}">${prefix} ${m.text}</div>`;
+            }).join('');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function sendChat() {
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if (!text || !player) return;
+            addChatMsg('player', text, player.name);
+            input.value = '';
+        }
+        document.getElementById('sendChatBtn').addEventListener('click', sendChat);
+        document.getElementById('chatInput').addEventListener('keydown', e => {
+            if (e.key === 'Enter') sendChat();
+        });
+
+        // ==================== UI ====================
+        function updateUI() {
+            if (!player) return;
+            document.getElementById('charName').textContent = player.name;
+            document.getElementById('charLevel').textContent = 'Lv.' + player.level;
+            document.getElementById('charHp').textContent = player.hp;
+            document.getElementById('charMaxHp').textContent = player.maxHp;
+            document.getElementById('hpBar').style.width = (player.hp / player.maxHp * 100) + '%';
+            document.getElementById('xpBar').style.width = (player.exp / player.expToNext * 100) + '%';
+            document.getElementById('charGold').textContent = player.gold;
+            document.getElementById('charAtk').textContent = player.atk;
+            document.getElementById('charDef').textContent = player.def;
+            document.getElementById('charOnline').textContent = (player.onlineMinutes || 0) + '分';
+            document.getElementById('charMap').textContent = MAPS[player.currentMap]?.name || '未知';
+            document.getElementById('charEquip').textContent = player.equippedWeapon || '无';
+            document.getElementById('onlineList').textContent = Object.keys(DB.onlinePlayers || {}).join(', ') || '暂无其他玩家';
+        }
+
+        function switchTab(tab) {
+            const container = document.getElementById('tabContent');
+            let html = '';
+            switch (tab) {
+                case 'backpack':
+                    html = '<h3>🎒 背包</h3>';
+                    for (let [id, qty] of Object.entries(player.inventory)) {
+                        if (qty <= 0) continue;
+                        const item = ITEMS[id] || { name: id, emoji: '📦', type: '?' };
+                        html +=
+                            `<div class="item-row"><span>${item.emoji} ${item.name} x${qty}</span><span>`;
+                        if (item.type === 'consumable') html +=
+                            `<button class="btn sm" onclick="useItem('${id}')">使用</button>`;
+                        if (item.type === 'weapon') html +=
+                            `<button class="btn sm" onclick="equipItem('${id}','weapon')">装备</button>`;
+                        if (item.type === 'armor') html +=
+                            `<button class="btn sm" onclick="equipItem('${id}','armor')">装备</button>`;
+                        html += `</span></div>`;
+                    }
+                    html += `<hr><p style="font-size:11px;">武器: ${player.equippedWeapon||'无'} | 防具: ${player.equippedArmor||'无'}</p>`;
+                    break;
+                case 'forge':
+                    html = '<h3>⚒️ 锻造</h3>';
+                    for (let [id, rec] of Object.entries(RECIPES)) {
+                        const outItem = ITEMS[rec.output];
+                        const mats = Object.entries(rec.requires).map(([mid, qty]) =>
+                            `${ITEMS[mid]?.emoji||'?'}${ITEMS[mid]?.name||mid}x${qty}`).join(' ');
+                        html +=
+                            `<div class="item-row"><span>${outItem?.emoji||'?'} ${outItem?.name||rec.output}</span>
+                  <button class="btn sm gold" onclick="doForge('${id}')">打造(${mats})</button></div>`;
+                    }
+                    break;
+                case 'quest':
+                    html = '<h3>📜 任务</h3>';
+                    player.quests.forEach(q => {
+                        html +=
+                            `<div class="item-row"><span>📋 ${q.desc} (${q.progress}/${q.target})</span>`;
+                        if (q.completed) html += '<span style="color:#3fb950;">✅完成</span>';
+                        else if (q.progress >= q.target) html +=
+                            `<button class="btn sm gold" onclick="completeQuest(${q.id})">领奖💰${q.reward}</button>`;
+                        html += '</div>';
+                    });
+                    break;
+                case 'map':
+                    html = '<h3>🗺️ 传送</h3>';
+                    for (let [key, m] of Object.entries(MAPS)) {
+                        html +=
+                            `<button class="btn" onclick="travelMap('${key}')" style="margin:3px;">${m.name} (Lv${m.level}+) ${player.currentMap===key?'📍':''}</button>`;
+                    }
+                    break;
+                case 'gm':
+                    html = '<h3>🛡️ GM后台 <span class="gm-badge">管理</span></h3>';
+                    html += '<input id="gmGoldAmt" type="number" placeholder="金币数量" value="1000">';
+                    html += '<button class="btn gold sm" onclick="gmAddGold()">💰加金币</button><br><br>';
+                    html += '<input id="gmItemId" placeholder="道具ID (如 healthPotion)">';
+                    html += '<button class="btn sm" onclick="gmAddItem()">📦发道具</button><br><br>';
+                    html += '<button class="btn sm" onclick="gmLevelUp()">⬆️直接升级</button>';
+                    html += '<button class="btn sm" onclick="gmHeal()">❤️满血满魔</button>';
+                    html += '<button class="btn sm" onclick="gmSpawnWorld()">🔄刷新世界</button>';
+                    break;
+            }
+            container.innerHTML = html;
+        }
+
+        // ==================== 游戏操作 ====================
+        function savePlayer() {
+            if (!player) return;
+            DB.users[player.name] = player;
+            saveDB();
+        }
+
+        function useItem(id) {
+            const item = ITEMS[id];
+            if (!item || (player.inventory[id] || 0) <= 0) return;
+            if (item.heal) player.hp = Math.min(player.maxHp, player.hp + item.heal);
+            if (item.healMp) player.mp = Math.min(player.maxMp, (player.mp || 0) + item.healMp);
+            player.inventory[id]--;
+            addChatMsg('system', `使用了 ${item.name}`);
+            savePlayer();
+            updateUI();
+            switchTab('backpack');
+        }
+
+        function equipItem(id, slot) {
+            const item = ITEMS[id];
+            if (!item || (player.inventory[id] || 0) <= 0) return;
+            if (slot === 'weapon') { player.equippedWeapon = id;
+                player.atk = 8 + (item.atk || 0); } else { player.equippedArmor = id;
+                player.def = 3 + (item.def || 0); }
+            addChatMsg('system', `装备了 ${item.name}`);
+            savePlayer();
+            updateUI();
+            switchTab('backpack');
+        }
+
+        function doForge(recipeId) {
+            const rec = RECIPES[recipeId];
+            if (!rec) return;
+            for (let [mat, qty] of Object.entries(rec.requires)) {
+                if ((player.inventory[mat] || 0) < qty) return alert('材料不足: ' + (ITEMS[mat]?.name || mat));
+            }
+            for (let [mat, qty] of Object.entries(rec.requires)) player.inventory[mat] -= qty;
+            player.inventory[rec.output] = (player.inventory[rec.output] || 0) + rec.amount;
+            addChatMsg('system', `⚒️ 锻造成功: ${ITEMS[rec.output]?.name||rec.output}`);
+            savePlayer();
+            updateUI();
+            switchTab('forge');
+        }
+
+        function completeQuest(id) {
+            const q = player.quests.find(q => q.id === id);
+            if (q && !q.completed && q.progress >= q.target) {
+                q.completed = true;
+                player.gold += q.reward;
+                addChatMsg('system', `📜 任务完成! +${q.reward}💰`);
+                savePlayer();
+                updateUI();
+                switchTab('quest');
+            }
+        }
+
+        function travelMap(key) {
+            player.currentMap = key;
+            player.x = cw / 2;
+            player.y = ch / 2;
+            battleTarget = null;
+            spawnWorld();
+            savePlayer();
+            updateUI();
+            switchTab('map');
+            addChatMsg('system', `传送至 ${MAPS[key].name}`);
+        }
+
+        // GM功能
+        function gmAddGold() {
+            const amt = parseInt(document.getElementById('gmGoldAmt')?.value || 0);
+            player.gold += amt;
+            addChatMsg('system', `[GM] 增加金币 +${amt}`);
+            savePlayer();
+            updateUI();
+        }
+
+        function gmAddItem() {
+            const id = document.getElementById('gmItemId')?.value.trim();
+            if (id && ITEMS[id]) {
+                player.inventory[id] = (player.inventory[id] || 0) + 1;
+                addChatMsg('system', `[GM] 获得 ${ITEMS[id].name}`);
+                savePlayer();
+                updateUI();
+            }
+        }
+
+        function gmLevelUp() { player.level++;
+            player.expToNext += 60;
+            player.maxHp += 30;
+            player.hp = player.maxHp;
+            player.atk += 5;
+            player.def += 3;
+            addChatMsg('system', '[GM] 升级!');
+            savePlayer();
+            updateUI(); }
+
+        function gmHeal() { player.hp = player.maxHp;
+            player.mp = player.maxMp;
+            addChatMsg('system', '[GM] 满血恢复');
+            savePlayer();
+            updateUI(); }
+
+        function gmSpawnWorld() { spawnWorld();
+            addChatMsg('system', '[GM] 世界已刷新'); }
+
+        // ==================== 登录/登出 ====================
+        function doLogin() {
+            const username = document.getElementById('loginUser').value.trim();
+            const password = document.getElementById('loginPass').value;
+            if (!username) return alert('请输入用户名');
+            if (DB.users[username]) {
+                if (DB.users[username].password !== password) return alert('密码错误');
+                player = DB.users[username];
+            } else {
+                return alert('用户不存在，请先注册');
+            }
+            finishLogin(username);
+        }
+
+        function doRegister() {
+            const username = document.getElementById('loginUser').value.trim();
+            const password = document.getElementById('loginPass').value;
+            if (!username) return alert('请输入用户名');
+            if (DB.users[username]) return alert('用户已存在');
+            player = {
+                name: username,
+                password: password,
+                level: 1,
+                exp: 0,
+                expToNext: 100,
+                gold: 300,
+                hp: 100,
+                maxHp: 100,
+                mp: 50,
+                maxMp: 50,
+                atk: 8,
+                def: 3,
+                x: cw / 2,
+                y: ch / 2,
+                currentMap: 'forest',
+                equippedWeapon: null,
+                equippedArmor: null,
+                inventory: { healthPotion: 5, manaPotion: 3, ironOre: 6, woodenSword: 1 },
+                quests: [
+                    { id: 1, desc: '击败森林狼 x3', target: 3, progress: 0, reward: 150, completed: false },
+                    { id: 2, desc: '收集铁矿石 x4', target: 4, progress: 0, reward: 120, completed: false },
+                    { id: 3, desc: '击败火焰蜥蜴 x2', target: 2, progress: 0, reward: 300, completed: false },
+                ],
+                onlineMinutes: 0,
+            };
+            DB.users[username] = player;
+            finishLogin(username);
+        }
+
+        function finishLogin(username) {
+            DB.activeUser = username;
+            DB.onlinePlayers = DB.onlinePlayers || {};
+            DB.onlinePlayers[username] = true;
+            saveDB();
+            document.getElementById('login-section').style.display = 'none';
+            document.getElementById('game-section').style.display = 'block';
+            spawnWorld();
+            updateUI();
+            switchTab('backpack');
+            renderChat();
+            addChatMsg('system', `欢迎 ${username} 进入暗影纪元！`);
+        }
+
+        function doLogout() {
+            if (player) {
+                DB.onlinePlayers = DB.onlinePlayers || {};
+                delete DB.onlinePlayers[player.name];
+                saveDB();
+            }
+            player = null;
+            battleTarget = null;
+            DB.activeUser = null;
+            saveDB();
+            document.getElementById('login-section').style.display = 'block';
+            document.getElementById('game-section').style.display = 'none';
+            document.getElementById('tabContent').innerHTML = '';
+            enemies = [];
+            resources = [];
+            otherPlayers = {};
+        }
+
+        document.getElementById('btnLogin').addEventListener('click', doLogin);
+        document.getElementById('btnRegister').addEventListener('click', doRegister);
+        document.getElementById('loginPass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+        // 暴露函数到全局
+        window.switchTab = switchTab;
+        window.doLogout = doLogout;
+        window.useItem = useItem;
+        window.equipItem = equipItem;
+        window.doForge = doForge;
+        window.completeQuest = completeQuest;
+        window.travelMap = travelMap;
+        window.gmAddGold = gmAddGold;
+        window.gmAddItem = gmAddItem;
+        window.gmLevelUp = gmLevelUp;
+        window.gmHeal = gmHeal;
+        window.gmSpawnWorld = gmSpawnWorld;
+
+        // ==================== 启动 ====================
+        function init() {
+            resizeCanvas();
+            if (DB.activeUser && DB.users[DB.activeUser]) {
+                player = DB.users[DB.activeUser];
+                document.getElementById('loginUser').value = player.name;
+                finishLogin(player.name);
+            }
+            renderChat();
+            updateUI();
+            requestAnimationFrame(gameLoop);
+        }
+        init();
+
+        console.log('🌙 暗影纪元 2D MMORPG 已启动！');
+        console.log('✅ 登录注册 ✅ 泡点升级 ✅ 即时聊天 ✅ 任务系统');
+        console.log('✅ 自动存档 ✅ 锻造系统 ✅ 背包系统 ✅ 资源采集');
+        console.log('✅ 点击战斗 ✅ GM后台 ✅ 地图传送');
+    </script>
+</body>
+</html>
